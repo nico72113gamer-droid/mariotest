@@ -1,0 +1,39 @@
+#include <wups.h>
+#include <coreinit/debug.h>
+#include <nsysnet/network.h>
+
+// Important: WUPS macro definitions for the plugin
+WUPS_PLUGIN_NAME("MvDK Tipping Stars Redirector");
+WUPS_PLUGIN_DESCRIPTION("Redirects game servers for local testing");
+WUPS_PLUGIN_VERSION("1.0");
+WUPS_PLUGIN_AUTHOR("Developer");
+
+// Function pointer to store the original getaddrinfo function
+static int (*real_getaddrinfo)(const char *node, const char *service, const struct addrinfo *hints, struct addrinfo **res) = NULL;
+
+// Our hooked version of getaddrinfo
+int my_getaddrinfo(const char *node, const char *service, const struct addrinfo *hints, struct addrinfo **res) {
+    
+    // Check if the game is requesting the original Mario vs DK / Nintendo server string
+    // Replace "example.nintendo.net" with the actual endpoint URL used by Tipping Stars
+    if (node && strcmp(node, "mvdktippingstars-server.nintendo.net") == 0) {
+        OSReport("[MvDK Plugin] Intercepted target server! Redirecting to local server...\n");
+        // Redirect to your custom self-hosted backend IP
+        return real_getaddrinfo("111.222.333.444", service, hints, res); 
+    }
+
+    // Otherwise, let all other network traffic pass through normally
+    return real_getaddrinfo(node, service, hints, res);
+}
+
+// Initialization function called when the plugin loads
+INITIALIZE_PLUGIN() {
+    OSReport("[MvDK Plugin] Plugin Loaded. Setting up network hooks...\n");
+    
+    // Core function hooking via WUPS framework
+    WUPS_MustHookByName("nsysnet.rpl", "getaddrinfo", (void*)my_getaddrinfo, (void**)&real_getaddrinfo);
+}
+
+DEINITIALIZE_PLUGIN() {
+    OSReport("[MvDK Plugin] Unloading plugin.\n");
+}
